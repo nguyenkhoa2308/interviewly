@@ -38,6 +38,34 @@ describe('validateEnv', () => {
         expect(validateEnv(validEnv).MAIL_SECURE).toBe(false);
     });
 
+    it('defaults Question Bank development preview to false', () => {
+        expect(validateEnv(validEnv).QUESTION_BANK_DEV_PREVIEW).toBe(false);
+    });
+
+    it('parses explicit Question Bank development preview booleans', () => {
+        expect(
+            validateEnv({
+                ...validEnv,
+                QUESTION_BANK_DEV_PREVIEW: 'true',
+            }).QUESTION_BANK_DEV_PREVIEW,
+        ).toBe(true);
+        expect(
+            validateEnv({
+                ...validEnv,
+                QUESTION_BANK_DEV_PREVIEW: 'false',
+            }).QUESTION_BANK_DEV_PREVIEW,
+        ).toBe(false);
+    });
+
+    it('rejects ambiguous Question Bank development preview values', () => {
+        expect(() =>
+            validateEnv({
+                ...validEnv,
+                QUESTION_BANK_DEV_PREVIEW: '1',
+            }),
+        ).toThrow('Invalid environment variables');
+    });
+
     it('rejects short JWT secrets', () => {
         expect(() =>
             validateEnv({ ...validEnv, JWT_ACCESS_SECRET: 'short' }),

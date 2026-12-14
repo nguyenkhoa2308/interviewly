@@ -55,6 +55,8 @@ function DialogOverlay({
 
 function DialogContent({
     className,
+    overlayClassName,
+    closeButtonClassName,
     children,
     showCloseButton = true,
     closeButtonDisabled = false,
@@ -62,6 +64,8 @@ function DialogContent({
     mobileVariant = 'fullscreen',
     ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+    overlayClassName?: string;
+    closeButtonClassName?: string;
     showCloseButton?: boolean;
     closeButtonDisabled?: boolean;
     mobileContentPosition?: 'center' | 'start';
@@ -102,7 +106,7 @@ function DialogContent({
 
     return (
         <DialogPortal>
-            <DialogOverlay />
+            <DialogOverlay className={overlayClassName} />
             <div
                 className={cn(
                     'contents',
@@ -151,7 +155,10 @@ function DialogContent({
                     {showCloseButton && (
                         <DialogPrimitive.Close
                             disabled={closeButtonDisabled}
-                            className="focus-visible:ring-primary/30 absolute top-4 right-4 flex size-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none max-sm:top-[max(1rem,env(safe-area-inset-top))] max-sm:right-[max(1rem,env(safe-area-inset-right))]"
+                            className={cn(
+                                'focus-visible:ring-primary/30 absolute top-4 right-4 flex size-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none max-sm:top-[max(1rem,env(safe-area-inset-top))] max-sm:right-[max(1rem,env(safe-area-inset-right))]',
+                                closeButtonClassName,
+                            )}
                         >
                             <X className="size-5" />
                             <span className="sr-only">Đóng</span>

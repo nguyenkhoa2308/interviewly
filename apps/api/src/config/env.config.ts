@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+const explicitBoolean = z.preprocess((value) => {
+    if (typeof value !== 'string') return value;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+    return value;
+}, z.boolean());
+
 const envSchema = z
     .object({
         NODE_ENV: z
@@ -8,6 +16,8 @@ const envSchema = z
         PORT: z.coerce.number().default(8000),
         FRONTEND_URL: z.string().url(),
         DATABASE_URL: z.string().url(),
+        REVIEW_DATABASE_URL: z.string().url().optional(),
+        QUESTION_BANK_DEV_PREVIEW: explicitBoolean.default(false),
 
         JWT_ACCESS_SECRET: z.string().min(32),
         JWT_REFRESH_SECRET: z.string().min(32),

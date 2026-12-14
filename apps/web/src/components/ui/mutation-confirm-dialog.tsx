@@ -17,6 +17,7 @@ interface MutationConfirmDialogProps {
     confirmLabel: string;
     pendingLabel: string;
     pending: boolean;
+    errorMessage?: string;
     onOpenChange: (open: boolean) => void;
     onConfirm: () => Promise<void>;
 }
@@ -28,6 +29,7 @@ export function MutationConfirmDialog({
     confirmLabel,
     pendingLabel,
     pending,
+    errorMessage,
     onOpenChange,
     onConfirm,
 }: MutationConfirmDialogProps) {
@@ -58,6 +60,14 @@ export function MutationConfirmDialog({
                         </DialogDescription>
                     </div>
                 </div>
+                {errorMessage && (
+                    <p
+                        role="alert"
+                        className="text-destructive mt-4 text-sm font-medium"
+                    >
+                        {errorMessage}
+                    </p>
+                )}
                 <div className="mt-6 grid shrink-0 grid-cols-2 gap-2 sm:flex sm:justify-end">
                     <Button
                         type="button"
@@ -82,4 +92,3 @@ export function MutationConfirmDialog({
         </Dialog>
     );
 }
-

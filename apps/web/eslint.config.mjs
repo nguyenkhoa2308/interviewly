@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "public/audio/rnnoise-jitsi-0.2.1.js",
   ]),
 ]);
 

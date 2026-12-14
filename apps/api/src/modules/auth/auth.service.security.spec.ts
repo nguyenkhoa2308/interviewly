@@ -36,6 +36,7 @@ describe('AuthService session security', () => {
                 updateMany: jest.fn(),
             },
             oAuthAccount: { findUnique: jest.fn(), create: jest.fn() },
+            $queryRaw: jest.fn(),
             $transaction: jest.fn(),
         };
         prisma.$transaction.mockImplementation(
@@ -78,17 +79,18 @@ describe('AuthService session security', () => {
     it('normalizes registration data, hashes password and never returns the hash', async () => {
         const { service, prisma } = createService();
         prisma.user.findUnique.mockResolvedValue(null);
-        prisma.user.create.mockImplementation(
-            async ({ data }: { data: Record<string, unknown> }) => ({
+        prisma.$queryRaw.mockImplementation(
+            async (query: { values: unknown[] }) => [{
                 id: 'user-1',
-                email: data.email,
-                fullName: data.fullName,
+                email: query.values[0],
+                passwordHash: query.values[1],
+                fullName: query.values[2],
                 emailVerifiedAt: null,
                 onboardingCompletedAt: null,
                 role: 'USER',
                 status: 'ACTIVE',
                 createdAt: new Date(),
-            }),
+            }],
         );
         prisma.emailVerification.create.mockResolvedValue({ id: 'otp-1' });
 
@@ -98,12 +100,15 @@ describe('AuthService session security', () => {
             password: 'Password@123',
         });
 
-        const createData = prisma.user.create.mock.calls[0][0].data;
-        expect(createData.email).toBe('user@example.com');
-        expect(createData.fullName).toBe('Nguyễn Khoa');
-        expect(createData.passwordHash).not.toBe('Password@123');
-        expect(await hashMatches(createData.passwordHash, 'Password@123')).toBe(
+        const createData = prisma.$queryRaw.mock.calls[0][0];
+        expect(createData.values[0]).toBe('user@example.com');
+        expect(createData.values[2]).toBe(result.fullName);
+        expect(createData.values[1]).not.toBe('Password@123');
+        expect(await hashMatches(createData.values[1], 'Password@123')).toBe(
             true,
+        );
+        expect(createData.strings.join(' ').split('RETURNING')[0]).not.toMatch(
+            /"role"|"status"/,
         );
         expect(result).not.toHaveProperty('passwordHash');
     });
@@ -321,7 +326,7 @@ describe('AuthService session security', () => {
         };
         prisma.oAuthAccount.findUnique.mockResolvedValue(null);
         prisma.user.findUnique.mockResolvedValue(null);
-        prisma.user.create.mockResolvedValue(googleUser);
+        prisma.$queryRaw.mockResolvedValue([googleUser]);
 
         await expect(
             service.findOrCreateGoogleUser({
@@ -333,14 +338,17 @@ describe('AuthService session security', () => {
             }),
         ).resolves.toEqual(googleUser);
 
-        expect(prisma.user.create).toHaveBeenCalledWith({
-            data: expect.objectContaining({
-                email: activeUser.email,
-                avatarUrl: googleUser.avatarUrl,
-                passwordHash: null,
-                emailVerifiedAt: expect.any(Date),
-            }),
-        });
+        const createQuery = prisma.$queryRaw.mock.calls[0][0];
+        expect(createQuery.values).toEqual([
+            activeUser.email,
+            null,
+            'Google User',
+            googleUser.avatarUrl,
+            expect.any(Date),
+        ]);
+        expect(createQuery.strings.join(' ').split('RETURNING')[0]).not.toMatch(
+            /"role"|"status"/,
+        );
         expect(prisma.oAuthAccount.create).toHaveBeenCalledWith({
             data: expect.objectContaining({
                 providerAccountId: 'google-1',

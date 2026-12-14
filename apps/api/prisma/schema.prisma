@@ -188,6 +188,91 @@ enum InterviewEvaluationStatus {
   @@map("interview_evaluation_status_enum")
 }
 
+enum QuestionCategory {
+  GENERAL
+  TECHNICAL
+  BEHAVIORAL
+  CODING
+  SYSTEM_DESIGN
+  PROJECT_EXPERIENCE
+
+  @@map("question_category_enum")
+}
+
+enum QuestionPublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("question_publication_status_enum")
+}
+
+enum QuestionReviewStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+
+  @@map("question_review_status_enum")
+}
+
+enum QuestionReviewAction {
+  START_REVIEW
+  APPROVE
+  REQUEST_CHANGES
+  REJECT
+  REOPEN
+
+  @@map("question_review_action_enum")
+}
+
+enum QuestionRevisionKind {
+  LEGACY_SNAPSHOT
+  PUBLISHED_BASELINE
+  PROPOSAL
+
+  @@map("question_revision_kind_enum")
+}
+
+enum QuestionRevisionStatus {
+  BASELINE
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+  PROMOTED
+
+  @@map("question_revision_status_enum")
+}
+
+enum QuestionReviewTarget {
+  QUESTION
+  REVISION
+
+  @@map("question_review_target_enum")
+}
+
+enum QuestionRevisionReviewAction {
+  START_REVIEW
+  APPROVE
+  REQUEST_CHANGES
+  REJECT
+  RESUBMIT
+
+  @@map("question_revision_review_action_enum")
+}
+
+enum PracticeAttemptStatus {
+  DRAFT
+  EVALUATING
+  COMPLETED
+  FAILED
+
+  @@map("practice_attempt_status_enum")
+}
+
 enum EvaluationConfidence {
   HIGH
   MEDIUM
@@ -232,6 +317,11 @@ model User {
   jobDescriptions     JobDescription[]
   cvJdMatches         CVJDMatch[]
   interviews          Interview[]
+  questionBookmarks   QuestionBookmark[]
+  practiceAttempts    PracticeAttempt[]
+  questionReviewEvents QuestionReviewEvent[] @relation("QuestionReviewActor")
+  createdQuestionRevisions QuestionRevision[] @relation("QuestionRevisionCreator")
+  updatedQuestionRevisions QuestionRevision[] @relation("QuestionRevisionUpdater")
 
   @@index([deletedAt])
   @@map("users")
@@ -756,6 +846,230 @@ model InterviewTurn {
   @@index([sessionId, competencyKey])
   @@index([adaptiveStatus, answeredAt])
   @@map("interview_turns")
+}
+
+model Question {
+  id                String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalKey       String?                   @unique @map("external_key") @db.VarChar(180)
+  content           String
+  context           String?
+  referenceAnswer   String?                   @map("reference_answer")
+  explanation       String?
+  category          QuestionCategory
+  topic             String                    @db.VarChar(150)
+  primaryTopicId    String?                   @map("primary_topic_id") @db.Uuid
+  difficulty        Difficulty
+  targetRole        String                    @map("target_role") @db.VarChar(150)
+  experienceLevel   ExperienceLevel?          @map("experience_level")
+  reviewStatus      QuestionReviewStatus      @default(DRAFT) @map("review_status")
+  publicationStatus QuestionPublicationStatus @default(DRAFT) @map("publication_status")
+  contentVersion    Int                       @default(1) @map("content_version")
+  rubricVersion     Int                       @default(1) @map("rubric_version")
+  approvedContentVersion Int?                 @map("approved_content_version")
+  approvedRubricVersion  Int?                 @map("approved_rubric_version")
+  evaluationRubric  Json?                     @map("evaluation_rubric")
+  /// Timestamp of the latest decision: APPROVED, CHANGES_REQUESTED, or REJECTED.
+  reviewedAt        DateTime?                 @map("reviewed_at") @db.Timestamptz(6)
+  /// Reserved for an independent verification workflow; review transitions do not set it.
+  verifiedAt        DateTime?                 @map("verified_at") @db.Timestamptz(6)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  publishedRevisionId String?                 @unique @map("published_revision_id") @db.Uuid
+
+  primaryTopic     QuestionTopic?     @relation(fields: [primaryTopicId], references: [id], onDelete: SetNull)
+  keyPoints        QuestionKeyPoint[]
+  sources          QuestionSource[]
+  revisions        QuestionRevision[] @relation("QuestionRevisions")
+  publishedRevision QuestionRevision? @relation("CurrentPublishedRevision", fields: [id, publishedRevisionId], references: [questionId, id], onDelete: Restrict, onUpdate: NoAction)
+  bookmarks        QuestionBookmark[]
+  practiceAttempts PracticeAttempt[]
+  reviewEvents     QuestionReviewEvent[]
+
+  @@index([publicationStatus, createdAt(sort: Desc)])
+  @@index([publicationStatus, category, difficulty])
+  @@index([publicationStatus, targetRole])
+  @@index([publicationStatus, topic])
+  @@index([primaryTopicId])
+  @@index([reviewStatus, publicationStatus])
+  @@unique([id, publishedRevisionId])
+  @@map("questions")
+}
+
+model QuestionTopic {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @unique @db.VarChar(180)
+  name      String   @db.VarChar(150)
+  parentId  String?  @map("parent_id") @db.Uuid
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent    QuestionTopic?  @relation("QuestionTopicTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  QuestionTopic[] @relation("QuestionTopicTree")
+  questions Question[]
+
+  @@index([parentId, sortOrder, key])
+  @@index([isActive, sortOrder, key])
+  @@map("question_topics")
+}
+
+model QuestionKeyPoint {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId  String   @map("question_id") @db.Uuid
+  key         String   @db.VarChar(120)
+  description String
+  sortOrder   Int      @map("sort_order")
+  isRequired  Boolean  @default(true) @map("is_required")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, key])
+  @@unique([questionId, sortOrder])
+  @@map("question_key_points")
+}
+
+model QuestionSource {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  url        String   @db.VarChar(2048)
+  title      String   @db.VarChar(300)
+  publisher  String?  @db.VarChar(200)
+  sourceType String   @map("source_type") @db.VarChar(80)
+  license    String?  @db.VarChar(120)
+  accessedAt DateTime @map("accessed_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, url])
+  @@map("question_sources")
+}
+
+model QuestionRevision {
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId        String               @map("question_id") @db.Uuid
+  contentVersion    Int                  @map("content_version")
+  rubricVersion     Int                  @map("rubric_version")
+  kind              QuestionRevisionKind @default(LEGACY_SNAPSHOT)
+  status            QuestionRevisionStatus @default(DRAFT) @map("revision_status")
+  revisionNumber    Int                  @map("revision_number")
+  baseContentVersion Int?                @map("base_content_version")
+  baseRubricVersion  Int?                @map("base_rubric_version")
+  revisionVersion    Int                 @default(1) @map("revision_version")
+  approvedRevisionVersion Int?           @map("approved_revision_version")
+  externalKey       String               @map("external_key") @db.VarChar(180)
+  content           String
+  context           String?
+  referenceAnswer   String               @map("reference_answer")
+  explanation       String
+  category          QuestionCategory
+  topic             String               @db.VarChar(150)
+  primaryTopicKey   String               @map("primary_topic_key") @db.VarChar(180)
+  primaryTopicName  String               @map("primary_topic_name") @db.VarChar(150)
+  difficulty        Difficulty
+  targetRole        String               @map("target_role") @db.VarChar(150)
+  experienceLevel   ExperienceLevel?     @map("experience_level")
+  evaluationRubric  Json                 @map("evaluation_rubric")
+  keyPointsSnapshot Json                 @map("key_points_snapshot")
+  sourcesSnapshot   Json                 @map("sources_snapshot")
+  reviewedAt        DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  verifiedAt        DateTime?            @map("verified_at") @db.Timestamptz(6)
+  createdByUserId   String?               @map("created_by_user_id") @db.Uuid
+  updatedByUserId   String?               @map("updated_by_user_id") @db.Uuid
+  promotedAt        DateTime?             @map("promoted_at") @db.Timestamptz(6)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  question Question @relation("QuestionRevisions", fields: [questionId], references: [id], onDelete: Restrict)
+  currentForQuestion Question? @relation("CurrentPublishedRevision")
+  createdBy User? @relation("QuestionRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy User? @relation("QuestionRevisionUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  practiceAttempts PracticeAttempt[]
+  reviewEvents QuestionReviewEvent[]
+
+  @@unique([questionId, revisionNumber])
+  @@unique([questionId, id])
+  @@index([questionId, status, createdAt(sort: Desc)])
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
+  @@map("question_revisions")
+}
+
+model QuestionReviewEvent {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId     String               @map("question_id") @db.Uuid
+  actorUserId    String               @map("actor_user_id") @db.Uuid
+  target         QuestionReviewTarget @default(QUESTION)
+  revisionId     String?              @map("revision_id") @db.Uuid
+  action         QuestionReviewAction?
+  revisionAction QuestionRevisionReviewAction? @map("revision_action")
+  revisionVersion Int?              @map("revision_version")
+  previousStatus QuestionReviewStatus @map("previous_status")
+  newStatus      QuestionReviewStatus @map("new_status")
+  contentVersion Int                  @map("content_version")
+  rubricVersion  Int                  @map("rubric_version")
+  reason         String?
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  actor    User     @relation("QuestionReviewActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  revision QuestionRevision? @relation(fields: [questionId, revisionId], references: [questionId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([questionId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([revisionId, createdAt(sort: Desc)])
+  @@map("question_review_events")
+}
+
+model QuestionBookmark {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([questionId])
+  @@map("question_bookmarks")
+}
+
+model PracticeAttempt {
+  id                     String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                 String                @map("user_id") @db.Uuid
+  questionId             String                @map("question_id") @db.Uuid
+  questionRevisionId     String?               @map("question_revision_id") @db.Uuid
+  status                 PracticeAttemptStatus @default(DRAFT)
+  answerText             String?               @map("answer_text")
+  evaluationData         Json?                 @map("evaluation_data")
+  questionSnapshot       Json?                 @map("question_snapshot")
+  evaluationVersion      String                @default("practice-evaluation-v1") @map("evaluation_version") @db.VarChar(50)
+  questionContentVersion Int?                  @map("question_content_version")
+  questionRubricVersion  Int?                  @map("question_rubric_version")
+  score                  Decimal?              @db.Decimal(4, 2)
+  failureCode            String?               @map("failure_code") @db.VarChar(100)
+  evaluationAttemptCount Int                   @default(0) @map("evaluation_attempt_count")
+  submittedAt            DateTime?             @map("submitted_at") @db.Timestamptz(6)
+  processingAt           DateTime?             @map("processing_at") @db.Timestamptz(6)
+  completedAt            DateTime?             @map("completed_at") @db.Timestamptz(6)
+  deletedAt              DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  questionRevision QuestionRevision? @relation(fields: [questionId, questionRevisionId], references: [questionId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, status, updatedAt(sort: Desc)])
+  @@index([questionId, createdAt(sort: Desc)])
+  @@index([questionRevisionId])
+  @@index([status, processingAt])
+  @@map("practice_attempts")
 }
 
 enum InterviewPlannedQuestionStatus {

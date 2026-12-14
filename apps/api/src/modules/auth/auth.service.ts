@@ -19,6 +19,7 @@ import { AUTH_ERROR_CODE } from './constants/auth-error-code.constant';
 import { generateOtp, hashOtp, verifyOtp } from '../../common/utils/otp.util';
 import { MailService } from '../mail/mail.service';
 import { OAuthProvider } from '../../generated/prisma/enums';
+import { Prisma, type User } from '../../generated/prisma/client';
 import { GoogleProfile } from './strategies/google.strategy';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -34,6 +35,58 @@ export class AuthService {
 
     private readonly logger = new Logger(AuthService.name);
     private readonly passwordResetLifetimeMs = 30 * 60 * 1000;
+
+    /**
+     * Creates a regular user without writing privilege-sensitive columns.
+     * PostgreSQL owns the USER/ACTIVE defaults; the runtime role intentionally
+     * has no permission to set role or status during self-registration.
+     */
+    private async createRuntimeUser(
+        client: PrismaService | Prisma.TransactionClient,
+        data: {
+            email: string;
+            fullName: string;
+            passwordHash: string | null;
+            avatarUrl?: string | null;
+            emailVerifiedAt?: Date | null;
+        },
+    ): Promise<User> {
+        const users = await client.$queryRaw<User[]>(Prisma.sql`
+            INSERT INTO "users" (
+                "email",
+                "password_hash",
+                "full_name",
+                "avatar_url",
+                "email_verified_at"
+            )
+            VALUES (
+                ${data.email},
+                ${data.passwordHash},
+                ${data.fullName},
+                ${data.avatarUrl ?? null},
+                ${data.emailVerifiedAt ?? null}
+            )
+            RETURNING
+                "id",
+                "email",
+                "password_hash" AS "passwordHash",
+                "full_name" AS "fullName",
+                "avatar_url" AS "avatarUrl",
+                "email_verified_at" AS "emailVerifiedAt",
+                "onboarding_completed_at" AS "onboardingCompletedAt",
+                "role",
+                "status",
+                "created_at" AS "createdAt",
+                "updated_at" AS "updatedAt",
+                "deleted_at" AS "deletedAt"
+        `);
+
+        if (!users[0]) {
+            throw new Error('User creation returned no row');
+        }
+
+        return users[0];
+    }
 
     private hashResetToken(token: string): string {
         return createHash('sha256').update(token).digest('hex');
@@ -189,22 +242,10 @@ export class AuthService {
 
         const passwordHash = await hashValue(dto.password);
 
-        const user = await this.prisma.user.create({
-            data: {
-                fullName: dto.fullName.trim(),
-                email,
-                passwordHash,
-            },
-            select: {
-                id: true,
-                email: true,
-                fullName: true,
-                emailVerifiedAt: true,
-                onboardingCompletedAt: true,
-                role: true,
-                status: true,
-                createdAt: true,
-            },
+        const user = await this.createRuntimeUser(this.prisma, {
+            fullName: dto.fullName.trim(),
+            email,
+            passwordHash,
         });
 
         const { otp } = await this.createEmailVerification(user.id);
@@ -218,7 +259,8 @@ export class AuthService {
             );
         }
 
-        return user;
+        const { passwordHash: _passwordHash, ...safeUser } = user;
+        return safeUser;
     }
 
     async login(dto: LoginDto, userAgent?: string, ipAddress?: string) {
@@ -1045,14 +1087,12 @@ export class AuthService {
 
         // 3. User hoàn toàn mới
         return this.prisma.$transaction(async (tx) => {
-            const user = await tx.user.create({
-                data: {
-                    email: profile.email,
-                    fullName: profile.fullName,
-                    avatarUrl: profile.avatarUrl,
-                    emailVerifiedAt: new Date(),
-                    passwordHash: null,
-                },
+            const user = await this.createRuntimeUser(tx, {
+                email: profile.email,
+                fullName: profile.fullName,
+                avatarUrl: profile.avatarUrl,
+                emailVerifiedAt: new Date(),
+                passwordHash: null,
             });
 
             await tx.oAuthAccount.create({

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 type AppPageHeaderProps = {
     eyebrow: ReactNode;
     title: ReactNode;
+    titleAs?: 'h1' | 'h2';
     description?: ReactNode;
     actions?: ReactNode;
     decoration?: ReactNode;
@@ -16,6 +17,7 @@ type AppPageHeaderProps = {
 export function AppPageHeader({
     eyebrow,
     title,
+    titleAs: Title = 'h1',
     description,
     actions,
     decoration,
@@ -34,9 +36,9 @@ export function AppPageHeader({
                 <p className="text-primary text-[13px] leading-4 font-black tracking-widest uppercase">
                     {eyebrow}
                 </p>
-                <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight text-slate-950 sm:text-4xl">
+                <Title className="mt-2 text-3xl leading-tight font-black tracking-tight text-slate-950 sm:text-4xl">
                     {title}
-                </h1>
+                </Title>
                 {description ? (
                     <p className="mt-2 max-w-2xl text-base leading-5 font-semibold text-slate-500">
                         {description}

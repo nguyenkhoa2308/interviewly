@@ -1,0 +1,22 @@
+# Practice microphone processing and verification
+
+Practice records the filtered microphone for preview and submits text for evaluation. The browser speech recognizer opens its own microphone input. The language selector controls recognition for the next start or resume. The Practice request contract continues to receive text.
+
+The graph requests echo cancellation and disables automatic gain where supported. RNNoise already applies a high-pass stage, so the graph adds no extra high-pass or 50 Hz notch. The worklet applies a fixed 1.8× gain (approximately 5 dB) after denoising, with a soft knee for strong peaks. Voice activity probability does not gate the signal. The worklet drains its partial frame and overlap before a normal pause or stop.
+
+## RNNoise distribution
+
+- The browser loads a same-origin worklet and an unmodified synchronous bundle from [Jitsi's `@jitsi/rnnoise-wasm` 0.2.1 release](https://github.com/jitsi/rnnoise-wasm/commit/cb529a59a8478fe604e57986fc96afdaecfa6fb7). Jitsi Meet uses this synchronous build in its [noise-suppression worklet](https://github.com/jitsi/jitsi-meet/blob/master/react/features/stream-effects/noise-suppression/NoiseSuppressorWorklet.ts). The package ships embedded WASM and model weights with no runtime npm dependencies.
+- The synchronous bundle includes the RNNoise 0.2 model from the pinned [Xiph source](https://github.com/xiph/rnnoise/tree/372f7b4b76cde4ca1ec4605353dd17898a99de38). The upstream build selects model archive `rnnoise_data-0b50c45.tar.gz`. The archive did not contain a separate license file. The `public/audio` directory carries the Jitsi Apache-2.0 and Xiph BSD-3-Clause distribution notices.
+- The vendored bundle is 1,933,102 bytes and locally compresses to about 1.33 MB with gzip. The SHA-256 is `05a553f523d59502d133a6d05dbf1878137c9e7bcff06edf5561f7001b62f95f`. It is loaded only when a supported browser begins recording. Worklet startup and mobile CPU use should be measured on target devices.
+
+## Listening and device checks
+
+Use localhost or HTTPS. Keep the microphone, gain, distance, ambient source, and spoken passage the same for each comparison. Use headphones for playback. On Chromium and Safari, compare three clips of the same passage.
+
+1. **Standard capture.** Use a temporary local capture harness with `getUserMedia` and `MediaRecorder`. Request echo cancellation and disable gain control and noise suppression, where supported. Read the applied track settings before taking the baseline. Keep the clip local.
+2. **Browser suppression.** Block `/audio/rnnoise-processor.js` in the browser's development tools, reload Practice, and record the passage. If the browser lacks request blocking, use a disposable development server with that asset returning 404. Confirm that recording still starts, shows the waveform, and produces a playable clip. Browser settings can differ by device.
+3. **RNNoise.** Restore the asset, reload, and record again. In development tools, verify that `openMicrophoneAudio` returns `mode: 'rnnoise'` and an output stream distinct from the microphone input. On supported devices, confirm whether the track applied echo cancellation, turned off browser noise suppression, and kept automatic gain disabled.
+4. **Listening.** Include a quiet section, fan, hiss or hum, clicks and typing. Read the same Vietnamese passage with English technical terms at normal volume and again softly. Compare background noise, consonants at the beginning and end of words, pauses, and distortion or clipping. Speak a final syllable immediately before stopping. Record any loss of the ending, audible delay, or duration mismatch.
+5. **Lifecycle.** Pause and resume within a clip, play and seek, delete it, and record again. Unplug an external microphone during a recording, then try again with an available device. Deny permission in a fresh session, and navigate away while recording and while the permission prompt is open. Check that the microphone indicator clears after leaving and that waveform and playback controls still work in subsequent recordings.
+6. **Performance and submission.** Compare CPU and memory during repeated recordings, including a five-minute recording and a mobile run. Check the responsiveness of the editor and waveform. Confirm the existing speech-to-text path still fills the transcript and Practice submits only that text. Record browser, OS, selected device, and results when accepting audio quality.

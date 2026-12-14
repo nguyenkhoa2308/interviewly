@@ -13,6 +13,7 @@ export const PROTECTED_ROUTES = [
     '/saved',
     '/profile',
     '/settings',
+    '/admin',
 ] as const;
 
 export const GUEST_AUTH_ROUTES = [

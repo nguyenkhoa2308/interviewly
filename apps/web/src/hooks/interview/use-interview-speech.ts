@@ -16,13 +16,16 @@ export function useInterviewSpeechRecognition({
     onTranscript: (text: string) => void;
 }) {
     const recognitionRef = useRef<SpeechRecognition | null>(null);
+    const [starting, setStarting] = useState(false);
     const [listening, setListening] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const stop = useCallback(() => recognitionRef.current?.stop(), []);
     const abort = useCallback(() => {
-        recognitionRef.current?.abort();
+        const recognition = recognitionRef.current;
         recognitionRef.current = null;
+        recognition?.abort();
+        setStarting(false);
         setListening(false);
     }, []);
 
@@ -41,27 +44,50 @@ export function useInterviewSpeechRecognition({
         recognition.interimResults = true;
         recognition.maxAlternatives = 3;
         recognition.onstart = () => {
+            if (recognitionRef.current !== recognition) return;
+            setStarting(false);
             setError(null);
             setListening(true);
         };
-        recognition.onend = () => setListening(false);
+        recognition.onend = () => {
+            if (recognitionRef.current !== recognition) return;
+            recognitionRef.current = null;
+            setStarting(false);
+            setListening(false);
+        };
         recognition.onerror = (event) => {
+            if (recognitionRef.current !== recognition) return;
+            setStarting(false);
             setListening(false);
             setError(
                 event.error === 'not-allowed'
                     ? 'Quyền sử dụng micro đã bị từ chối.'
-                    : 'Không thể nhận dạng giọng nói. Bạn có thể chuyển sang nhập văn bản.',
+                    : event.error === 'network'
+                      ? 'Không kết nối được với dịch vụ chép lời của trình duyệt.'
+                      : event.error === 'no-speech'
+                        ? 'Chưa nhận được lời nói. Hãy thử ghi lại hoặc nhập câu trả lời.'
+                        : 'Không thể nhận dạng giọng nói. Bạn có thể chuyển sang nhập văn bản.',
             );
         };
         recognition.onresult = (event) => {
+            if (recognitionRef.current !== recognition) return;
             onTranscript(joinSpeechRecognitionResults(event.results));
         };
         recognitionRef.current = recognition;
-        recognition.start();
+        setError(null);
+        setStarting(true);
+        try {
+            recognition.start();
+        } catch (error) {
+            recognitionRef.current = null;
+            setStarting(false);
+            throw error;
+        }
     }, [abort, language, onTranscript]);
 
     return {
         supported: Boolean(getSpeechRecognitionConstructor()),
+        starting,
         listening,
         error,
         start,

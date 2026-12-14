@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -133,7 +133,9 @@ describe('JdAnalysisResultPage', () => {
         render(<JdAnalysisResultPage id="jd-1" />);
 
         expect(screen.queryByText('Kỹ năng ưu tiên')).not.toBeInTheDocument();
-        expect(screen.queryByText('Từ khóa quan trọng')).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('Từ khóa quan trọng'),
+        ).not.toBeInTheDocument();
         expect(
             screen.queryByText('Gợi ý chuẩn bị phỏng vấn'),
         ).not.toBeInTheDocument();
@@ -170,19 +172,57 @@ describe('JdAnalysisResultPage', () => {
     });
 
     it('paginates analysis history with five items per page', async () => {
+        const firstPage = mocks.useHistory();
+        mocks.useHistory.mockImplementation((_id, { page }) =>
+            page === 1
+                ? firstPage
+                : {
+                      ...firstPage,
+                      data: {
+                          ...firstPage.data,
+                          items: [
+                              {
+                                  ...firstPage.data.items[0],
+                                  id: 'analysis-pending',
+                                  status: 'PROCESSING',
+                              },
+                          ],
+                          pagination: { ...firstPage.data.pagination, page: 2 },
+                      },
+                  },
+        );
         render(<JdAnalysisResultPage id="jd-1" />);
+        const pagination = within(
+            screen.getByRole('navigation', {
+                name: 'Phân trang lần phân tích',
+            }),
+        );
 
         expect(mocks.useHistory).toHaveBeenCalledWith('jd-1', {
             page: 1,
             limit: 5,
         });
-        await userEvent.click(
-            screen.getByRole('button', { name: 'Trang sau' }),
-        );
+        expect(
+            pagination.getByRole('button', { name: 'Trước' }),
+        ).toBeDisabled();
+        await userEvent.click(pagination.getByRole('button', { name: 'Sau' }));
         expect(mocks.useHistory).toHaveBeenLastCalledWith('jd-1', {
             page: 2,
             limit: 5,
         });
+        expect(
+            pagination.getByRole('button', { name: 'Trang 2' }),
+        ).toHaveAttribute('aria-current', 'page');
+        expect(pagination.getByRole('button', { name: 'Sau' })).toBeDisabled();
+        expect(screen.queryByText('Thất bại')).not.toBeInTheDocument();
+        await userEvent.click(
+            pagination.getByRole('button', { name: 'Trước' }),
+        );
+        expect(mocks.useHistory).toHaveBeenLastCalledWith('jd-1', {
+            page: 1,
+            limit: 5,
+        });
+        expect(screen.getByText('Thất bại')).toBeVisible();
     });
 
     it('shows an intentional state when there is no successful analysis', () => {

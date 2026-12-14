@@ -17,6 +17,7 @@ import { JobDescriptionModule } from './modules/job-description/job-description.
 import { CvJdMatchModule } from './modules/cv-jd-match/cv-jd-match.module';
 import { InterviewModule } from './modules/interview/interview.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { QuestionBankModule } from './modules/question-bank/question-bank.module';
 
 @Module({
     imports: [
@@ -39,6 +40,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
         CvJdMatchModule,
         InterviewModule,
         DashboardModule,
+        QuestionBankModule,
     ],
     controllers: [AppController],
     providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

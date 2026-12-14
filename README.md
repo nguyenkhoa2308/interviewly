@@ -2,6 +2,22 @@
 
 Interviewly is an AI-powered interview preparation platform designed to provide personalized interview practice based on a user's CV, job description, target role, and experience level.
 
+## Roadmap status
+
+| Phase | Status | Scope |
+| --- | --- | --- |
+| Phase 11 — Question Bank & Practice | CONDITIONAL PASS | User-facing Question Bank and Practice. Automated verification and isolated browser acceptance for single-question practice passed. |
+| Phase 12 — Skill Analysis & Progress | NEXT — NOT STARTED | Awaiting separate direction. |
+
+Migration `20261130120000_add_practice_question_snapshot` was applied to the
+local development database `localhost:5432/interviewly`. The authenticated browser
+check used an isolated PostgreSQL database and a simulated AI response. Real Gemini
+evaluation and physical microphone testing remain **NOT VERIFIED**. See the
+[Phase 11 acceptance report](INTERVIEWLY_PHASE11_ACCEPTANCE.md).
+
+ADMIN Question Bank and editorial publication remain **DEFERRED**. Phase 11
+technical approval does not imply production readiness.
+
 ## Tech Stack
 
 ### Frontend

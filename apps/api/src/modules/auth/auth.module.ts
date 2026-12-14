@@ -11,6 +11,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { MailModule } from '../mail/mail.module';
 import { GoogleStrategy } from './strategies/google.strategy';
 import { GoogleAuthExceptionFilter } from './filters/google-auth-exception.filter';
+import { RolesGuard } from './guards/roles.guard';
 
 @Module({
     imports: [
@@ -35,9 +36,10 @@ import { GoogleAuthExceptionFilter } from './filters/google-auth-exception.filte
         AuthService,
         JwtStrategy,
         JwtAuthGuard,
+        RolesGuard,
         GoogleStrategy,
         GoogleAuthExceptionFilter,
     ],
-    exports: [AuthService, JwtAuthGuard, PassportModule],
+    exports: [AuthService, JwtAuthGuard, RolesGuard, PassportModule],
 })
 export class AuthModule {}

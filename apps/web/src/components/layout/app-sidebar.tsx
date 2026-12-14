@@ -16,11 +16,13 @@ import {
     List,
     Map,
     Settings,
+    ShieldCheck,
     X,
     Zap,
 } from 'lucide-react';
 
 import { Logo } from '@/components/common/logo';
+import { useMe } from '@/hooks/auth/use-me';
 import { cn } from '@/lib/utils';
 
 const navigation = [
@@ -121,8 +123,26 @@ interface AppSidebarProps {
 
 export function AppSidebar({ open, onClose }: AppSidebarProps) {
     const pathname = usePathname();
+    const meQuery = useMe({ refetchOnMount: false });
+    const visibleNavigation =
+        meQuery.data?.role === 'ADMIN' && meQuery.data.status === 'ACTIVE'
+            ? [
+                  ...navigation.slice(0, -1),
+                  {
+                      label: 'ADMIN',
+                      items: [
+                          {
+                              title: 'Question Review',
+                              href: '/admin/questions',
+                              icon: ShieldCheck,
+                          },
+                      ],
+                  },
+                  navigation[navigation.length - 1],
+              ]
+            : navigation;
     const activeGroup =
-        navigation.find(
+        visibleNavigation.find(
             (group) =>
                 group.label &&
                 group.items.some(
@@ -152,16 +172,20 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
             <aside
                 aria-label="Điều hướng chính"
                 className={cn(
-                    'fixed top-0 left-0 z-50 flex h-[100svh] w-64 touch-pan-y flex-col overflow-hidden border-r border-violet-100 bg-white transition-transform duration-200 ease-out 2xl:bottom-0 2xl:h-auto 2xl:translate-x-0',
+                    'fixed top-0 left-0 z-50 flex h-[100svh] w-64 touch-pan-y flex-col overflow-hidden border-r border-violet-300/30 bg-[linear-gradient(165deg,#7650e8_0%,#6540d2_52%,#5532bd_100%)] shadow-[8px_0_28px_rgba(74,45,155,0.08)] transition-transform duration-200 ease-out 2xl:bottom-0 2xl:h-auto 2xl:translate-x-0',
                     open ? 'translate-x-0' : '-translate-x-full',
                 )}
             >
-                <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between bg-white px-5 2xl:h-16">
-                    <Logo width={140} height={47} />
+                <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between bg-transparent px-5 2xl:h-16">
+                    <Logo
+                        width={140}
+                        height={47}
+                        className="brightness-0 invert"
+                    />
                     <button
                         type="button"
                         aria-label="Đóng thanh điều hướng"
-                        className="focus-visible:ring-primary flex size-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:outline-none 2xl:hidden"
+                        className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none 2xl:hidden"
                         onClick={onClose}
                     >
                         <X className="size-5" />
@@ -173,7 +197,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                         Không gian làm việc
                     </p> */}
                     <nav className="mt-1 space-y-1.5 2xl:mt-2 2xl:space-y-[18px]">
-                        {navigation.map((group, index) => {
+                        {visibleNavigation.map((group, index) => {
                             const groupId = group.label
                                 ? `app-sidebar-${group.label.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`
                                 : undefined;
@@ -183,10 +207,10 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
 
                             return (
                                 <div key={group.label ?? index}>
-                                    {index === navigation.length - 1 && (
+                                    {index === visibleNavigation.length - 1 && (
                                         <div
                                             aria-hidden="true"
-                                            className="mx-3 mb-3 h-px bg-slate-200 2xl:mb-4"
+                                            className="mx-3 mb-3 h-px bg-white/15 2xl:mb-4"
                                         />
                                     )}
 
@@ -196,7 +220,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                                                 type="button"
                                                 aria-expanded={expanded}
                                                 aria-controls={groupId}
-                                                className="focus-visible:ring-primary flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-[7px] text-left text-xs font-bold tracking-[0.04em] text-slate-400 uppercase hover:bg-slate-50 hover:text-slate-600 focus-visible:ring-2 focus-visible:outline-none 2xl:hidden"
+                                                className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-[7px] text-left text-xs font-bold tracking-[0.04em] text-white/55 uppercase hover:bg-white/8 hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none 2xl:hidden"
                                                 onClick={() =>
                                                     setExpandedGroup(
                                                         expanded
@@ -214,7 +238,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                                                     )}
                                                 />
                                             </button>
-                                            <p className="mb-2.5 hidden px-3 text-xs font-bold tracking-[0.04em] text-slate-400 uppercase 2xl:block">
+                                            <p className="mb-2.5 hidden px-3 text-xs font-bold tracking-[0.04em] text-white/55 uppercase 2xl:block">
                                                 {group.label}
                                             </p>
                                         </>
@@ -245,6 +269,11 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                                                 <Link
                                                     key={item.href}
                                                     href={item.href}
+                                                    aria-current={
+                                                        isActive
+                                                            ? 'page'
+                                                            : undefined
+                                                    }
                                                     onClick={() => {
                                                         setExpandedGroup(
                                                             group.label ?? null,
@@ -252,28 +281,28 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                                                         onClose();
                                                     }}
                                                     className={cn(
-                                                        'flex min-h-10 items-center gap-3 rounded-xl px-3 py-[7px] transition-colors duration-150 2xl:py-2',
+                                                        'flex min-h-10 items-center gap-3 rounded-xl px-3 py-[7px] transition-[background-color,color,box-shadow] duration-200 ease-out 2xl:py-2',
                                                         isActive
-                                                            ? 'text-primary bg-[#ece3ff]'
-                                                            : 'text-slate-800 hover:bg-violet-50/80',
+                                                            ? 'bg-white/16 text-white shadow-[0_8px_22px_rgba(42,20,112,0.1)]'
+                                                            : 'text-white/88 hover:bg-white/8 hover:text-white',
                                                     )}
                                                 >
                                                     <Icon
                                                         className={cn(
                                                             'size-5 shrink-0',
                                                             isActive
-                                                                ? 'text-primary'
-                                                                : 'text-slate-500',
+                                                                ? 'text-white'
+                                                                : 'text-white/72',
                                                         )}
                                                         strokeWidth={2}
                                                     />
 
                                                     <span
                                                         className={cn(
-                                                            'text-[15px] leading-5 font-extrabold tracking-[-0.01em]',
+                                                            'text-[15px] leading-5 font-bold tracking-[-0.01em]',
                                                             isActive
-                                                                ? 'text-primary'
-                                                                : 'text-slate-900',
+                                                                ? 'text-white'
+                                                                : 'text-white/90',
                                                         )}
                                                     >
                                                         {item.title}
@@ -291,17 +320,17 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                     aria-hidden="true"
                     viewBox="0 0 256 120"
                     preserveAspectRatio="none"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full"
                 >
                     <path
-                        d="M0 47C42 31 72 33 108 48C149 66 185 60 256 23V120H0Z"
-                        fill="#7045FF"
-                        fillOpacity="0.035"
+                        d="M0 60C36 38 68 40 103 57C146 79 181 75 256 29V120H0Z"
+                        fill="#FFFFFF"
+                        fillOpacity="0.075"
                     />
                     <path
-                        d="M0 78C44 44 83 49 131 82C175 112 213 78 256 53V120H0Z"
-                        fill="#7045FF"
-                        fillOpacity="0.075"
+                        d="M0 88C39 58 77 60 119 87C163 115 205 82 256 58V120H0Z"
+                        fill="#FFFFFF"
+                        fillOpacity="0.13"
                     />
                 </svg>
             </aside>
