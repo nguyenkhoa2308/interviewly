@@ -265,13 +265,15 @@ const QUESTION_ICON_RULES: Array<{
 ];
 
 export function QuestionBankPage({
+    initialSearch = '',
     initialQuestionId = null,
     initialView,
 }: {
+    initialSearch?: string;
     initialQuestionId?: string | null;
     initialView?: 'topics' | 'bookmarks';
 } = {}) {
-    const [searchInput, setSearchInput] = useState('');
+    const [searchInput, setSearchInput] = useState(initialSearch);
     const debouncedSearch = useDebouncedValue(searchInput.trim(), 350);
     const [filters, setFilters] = useState<FilterState>(() =>
         initialView === 'bookmarks'

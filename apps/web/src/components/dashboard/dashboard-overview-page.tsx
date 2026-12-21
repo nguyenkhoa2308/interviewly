@@ -638,9 +638,9 @@ function DashboardHero({
                     </div>
                 </div>
                 <Image
-                    src="/images/dashboard/next-interview-illustration.png"
+                    src="/images/dashboard/next-interview-hero.png"
                     alt=""
-                    width={1784}
+                    width={1774}
                     height={887}
                     loading="eager"
                     className="pointer-events-none absolute right-[8%] bottom-0 z-10 hidden h-full w-[min(38%,480px)] object-contain object-right-bottom sm:block"

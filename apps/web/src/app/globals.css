@@ -109,13 +109,7 @@ body {
 }
 
 .app-workspace-surface {
-    background:
-        radial-gradient(
-            ellipse at 52% 0%,
-            rgba(139, 92, 246, 0.055) 0%,
-            transparent 58%
-        ),
-        linear-gradient(180deg, #f9f8ff 0%, #f7f7fd 55%, #f5f4fc 100%);
+    background: #fbfaff;
 }
 
 .dashboard-card-surface {

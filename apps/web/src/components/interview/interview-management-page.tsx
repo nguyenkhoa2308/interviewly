@@ -496,7 +496,7 @@ export function InterviewManagementPage() {
                     illustrationSrc={
                         hasFilters
                             ? '/images/cvs/cv-no-results.png'
-                            : '/images/interview/interview-empty-state.webp'
+                            : '/images/interview/interview-empty-state.png'
                     }
                     benefits={
                         hasFilters

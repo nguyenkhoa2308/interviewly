@@ -69,11 +69,10 @@ export const practiceRoundQuerySchema = z
         size: z.enum(['1', '3', '5', '10']).transform(Number).optional(),
         firstQuestionId: z.uuidv4().optional(),
     })
-    .refine(
-        ({ mode, size, saved, topics, search }) =>
-            mode === 'topic'
-                ? size === undefined && saved === undefined && topics === undefined
-                : search === undefined,
+    .refine(({ mode, size, saved, topics, search }) =>
+        mode === 'topic'
+            ? size === undefined && saved === undefined && topics === undefined
+            : search === undefined,
     );
 export const practiceTopicRoundSchema = z.strictObject({
     items: z.array(

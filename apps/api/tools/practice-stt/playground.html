@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>STT Benchmark · Interviewly</title>
+        <link rel="stylesheet" href="/playground.css" />
+        <script type="module" src="/playground.js"></script>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>STT Benchmark</h1>
+                <p>
+                    Thu một mẫu giọng nói để so sánh Gemini Audio với các bản
+                    chép lời khác.
+                </p>
+            </header>
+            <div class="setup">
+                <section aria-labelledby="recording-heading">
+                    <h2 id="recording-heading">Bản ghi microphone</h2>
+                    <div class="actions">
+                        <button id="start">Bắt đầu ghi</button>
+                        <button id="stop" class="secondary" disabled>
+                            Dừng ghi
+                        </button>
+                        <a id="download" download="practice-sample.wav" hidden
+                            >Tải WAV</a
+                        >
+                    </div>
+                    <p id="recording-state" role="status">
+                        Tối đa 60 giây mỗi mẫu.
+                    </p>
+                    <div id="mic-level" class="mic-level" hidden>
+                        <label for="signal">Tín hiệu bản ghi</label>
+                        <meter id="signal" min="0" max="1" value="0"></meter>
+                        <span id="signal-summary" role="status"></span>
+                    </div>
+                    <audio id="playback" controls hidden></audio>
+                    <label class="check">
+                        <input id="raw-mic" type="checkbox" />
+                        Thu trực tiếp từ mic để kiểm tra RNNoise
+                    </label>
+                    <label for="wav-file">Hoặc mở file WAV benchmark</label>
+                    <input id="wav-file" type="file" accept=".wav,audio/wav" />
+                    <label class="check"
+                        ><input id="speech-opt-in" type="checkbox" /> Bật Web
+                        Speech khi thu</label
+                    >
+                    <label for="web-speech"
+                        >Web Speech · bản chép lời gốc</label
+                    >
+                    <textarea id="web-speech" rows="4" readonly></textarea>
+                    <p id="web-speech-state">
+                        Nếu bật, dịch vụ Web Speech của trình duyệt có thể gửi
+                        audio qua mạng.
+                    </p>
+                </section>
+                <section aria-labelledby="context-heading">
+                    <h2 id="context-heading">Ngữ cảnh và đối chiếu</h2>
+                    <label for="question">Câu hỏi</label>
+                    <textarea
+                        id="question"
+                        rows="2"
+                        maxlength="2000"
+                        placeholder="Nội dung câu hỏi công khai"
+                    ></textarea>
+                    <label for="topic">Chủ đề</label>
+                    <input
+                        id="topic"
+                        maxlength="200"
+                        placeholder="Ví dụ Angular"
+                    />
+                    <label for="vocabulary"
+                        >Thuật ngữ · cách nhau bằng dấu phẩy</label
+                    >
+                    <input
+                        id="vocabulary"
+                        value="Angular, Signal, Computed Signal, effect, RxJS, Dependency Injection, React, useEffect"
+                    />
+                    <label for="gold">Bản chép tay · dùng để tính sai số</label>
+                    <textarea
+                        id="gold"
+                        rows="3"
+                        maxlength="8000"
+                        placeholder="Nghe lại và ghi nguyên văn trước khi xem kết quả"
+                    ></textarea>
+                </section>
+            </div>
+            <section class="benchmark" aria-labelledby="benchmark-heading">
+                <h2 id="benchmark-heading">So sánh bản chép lời</h2>
+                <div class="controls">
+                    <button id="gemini" class="secondary" disabled>
+                        Chạy Gemini
+                    </button>
+                    <label class="check"
+                        ><input id="context-first" type="checkbox" /> Chạy lượt
+                        có ngữ cảnh trước</label
+                    >
+                </div>
+                <p id="gemini-note">
+                    Gemini mặc định tắt. Bật bằng khóa Gemini free-tier đã xác
+                    minh.
+                </p>
+                <p id="run-state" role="status" aria-live="polite"></p>
+                <div id="results" class="results"></div>
+            </section>
+        </main>
+    </body>
+</html>

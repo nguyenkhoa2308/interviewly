@@ -192,7 +192,7 @@ function MatchingHero() {
                     className="pointer-events-none absolute inset-y-0 right-4 left-[52%] -z-10 hidden md:block lg:right-6 lg:left-[56%] 2xl:right-10 2xl:left-[58%]"
                 >
                     <Image
-                        src="/images/matching/cv-jd-matching-illustration.png"
+                        src="/images/matching/match-setup-illustration.png"
                         alt=""
                         fill
                         priority

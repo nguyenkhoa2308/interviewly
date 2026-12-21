@@ -432,7 +432,7 @@ function EmptyState({
     if (!filtered) {
         return (
             <EmptyDataState
-                illustrationSrc="/images/jds/job-description-empty-state.png"
+                illustrationSrc="/images/jds/job-description-empty-illustration.png"
                 illustrationAlt="Minh họa quản lý mô tả công việc trên Interviewly"
                 title="Chưa có mô tả công việc nào"
                 description="Thêm JD đầu tiên để bắt đầu phân tích yêu cầu và chuẩn bị phỏng vấn."
