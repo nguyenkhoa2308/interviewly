@@ -24,5 +24,6 @@ import { QuestionReviewCommandService } from './question-review-command.service'
         QuestionReviewCommandService,
         TrustedReviewPrismaService,
     ],
+    exports: [QuestionBankService],
 })
 export class QuestionBankModule {}

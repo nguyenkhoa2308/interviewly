@@ -96,3 +96,16 @@ export const questionTechnologies = [
     ),
     technology('vue', 'Vue.js', [], ['broad.vue-angular.vue-reactivity.001']),
 ];
+
+export function technologiesForQuestion(question: {
+    primaryTopic: { key: string } | null;
+    externalKey: string | null;
+}) {
+    return questionTechnologies.filter(
+        ({ topicKeys, questionKeys }) =>
+            (question.primaryTopic &&
+                topicKeys.includes(question.primaryTopic.key)) ||
+            (question.externalKey &&
+                questionKeys.includes(question.externalKey)),
+    );
+}

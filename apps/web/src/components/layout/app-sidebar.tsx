@@ -85,7 +85,7 @@ const navigation = [
             },
             {
                 title: 'Skill & Progress',
-                href: '/interviews/progress',
+                href: '/skill-progress',
                 icon: CheckCircle,
             },
             {
@@ -125,7 +125,9 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
     const pathname = usePathname();
     const meQuery = useMe({ refetchOnMount: false });
     const visibleNavigation =
-        meQuery.data?.role === 'ADMIN' && meQuery.data.status === 'ACTIVE'
+        (pathname === '/admin' || pathname.startsWith('/admin/')) &&
+        meQuery.data?.role === 'ADMIN' &&
+        meQuery.data.status === 'ACTIVE'
             ? [
                   ...navigation.slice(0, -1),
                   {

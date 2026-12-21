@@ -15,6 +15,9 @@ export class PrismaService
     constructor(configService: ConfigService) {
         const adapter = new PrismaPg({
             connectionString: configService.getOrThrow<string>('DATABASE_URL'),
+            // The pg adapter serializes Date parameters in UTC without an offset.
+            // Keep timestamptz writes and period bounds independent of the server zone.
+            options: '-c timezone=UTC',
         });
 
         super({ adapter });

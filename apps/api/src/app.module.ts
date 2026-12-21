@@ -18,6 +18,7 @@ import { CvJdMatchModule } from './modules/cv-jd-match/cv-jd-match.module';
 import { InterviewModule } from './modules/interview/interview.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { QuestionBankModule } from './modules/question-bank/question-bank.module';
+import { SkillProgressModule } from './modules/skill-progress/skill-progress.module';
 
 @Module({
     imports: [
@@ -41,6 +42,7 @@ import { QuestionBankModule } from './modules/question-bank/question-bank.module
         InterviewModule,
         DashboardModule,
         QuestionBankModule,
+        SkillProgressModule,
     ],
     controllers: [AppController],
     providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

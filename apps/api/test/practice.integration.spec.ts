@@ -18,6 +18,9 @@ import {
 } from '../src/modules/question-bank/dto/list-questions-query.dto';
 import { QuestionBankService } from '../src/modules/question-bank/question-bank.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SkillProgressController } from '../src/modules/skill-progress/skill-progress.controller';
+import { SkillProgressRepository } from '../src/modules/skill-progress/skill-progress.repository';
+import { SkillProgressService } from '../src/modules/skill-progress/skill-progress.service';
 import { createQuestionIntegrityDatabase } from './helpers/postgres-migration-harness';
 
 const databaseUrl = process.env.PRACTICE_TEST_ADMIN_DATABASE_URL;
@@ -762,6 +765,208 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
         expect(generateStructured).not.toHaveBeenCalled();
     });
 
+    it('keeps the submitted practice technology linked after catalog metadata changes', async () => {
+        const topic = await db.questionTopic.upsert({
+            where: { key: 'broad.postgres-concurrency' },
+            create: {
+                key: 'broad.postgres-concurrency',
+                name: 'PostgreSQL concurrency',
+            },
+            update: {},
+        });
+        await db.question.update({
+            where: { id: questionId },
+            data: { primaryTopicId: topic.id },
+        });
+        const attempt = await service.submit(otherUser, await submission());
+        const stored = await db.practiceAttempt.findUniqueOrThrow({
+            where: { id: attempt.id },
+        });
+        expect(stored.questionSnapshot).toMatchObject({
+            technologyKey: 'postgresql',
+        });
+        expect(generateStructured.mock.calls[0][0].prompt).not.toContain(
+            'technologyKey',
+        );
+        await db.question.update({
+            where: { id: questionId },
+            data: {
+                primaryTopicId: null,
+                content: 'Updated practice question',
+            },
+        });
+        const config = new ConfigService(
+            { NODE_ENV: 'development', QUESTION_BANK_DEV_PREVIEW: true },
+            { skipProcessEnv: true },
+        );
+        const project = new SkillProgressService(
+            new SkillProgressRepository(
+                db,
+                new QuestionBankService(db, config),
+            ),
+        );
+        expect((await project.overview(otherUser, 7)).skills).toContainEqual(
+            expect.objectContaining({
+                kind: 'technology',
+                label: 'PostgreSQL',
+            }),
+        );
+    });
+
+    it('projects completed interview competency evidence only for its owner', async () => {
+        const storage = {
+            originalFilename: 'skill-fixture.pdf',
+            mimeType: 'application/pdf',
+        };
+        const cv = await db.cV.create({
+            data: {
+                ...storage,
+                userId: otherUser,
+                name: 'Skill fixture',
+                storageKey: randomUUID(),
+            },
+        });
+        const version = await db.cVVersion.create({
+            data: {
+                ...storage,
+                cvId: cv.id,
+                versionNumber: 1,
+                storageKey: randomUUID(),
+            },
+        });
+        const cvAnalysis = await db.cVAnalysis.create({
+            data: { cvId: cv.id, cvVersionId: version.id },
+        });
+        const jd = await db.jobDescription.create({
+            data: {
+                userId: otherUser,
+                title: 'Backend Engineer',
+                content: 'Fixture JD',
+            },
+        });
+        const jdAnalysis = await db.jDAnalysis.create({
+            data: { jobDescriptionId: jd.id },
+        });
+        const project = new SkillProgressService(
+            new SkillProgressRepository(
+                db,
+                new QuestionBankService(
+                    db,
+                    new ConfigService({ NODE_ENV: 'production' }),
+                ),
+            ),
+        );
+
+        const createEvaluation = async (score: number) => {
+            const interview = await db.interview.create({
+                data: {
+                    userId: otherUser,
+                    cvId: cv.id,
+                    cvVersionId: version.id,
+                    cvAnalysisId: cvAnalysis.id,
+                    jobDescriptionId: jd.id,
+                    jdAnalysisId: jdAnalysis.id,
+                    status: 'COMPLETED',
+                    interviewType: 'TECHNICAL',
+                    difficulty: 'MEDIUM',
+                    durationMinutes: 30,
+                    questionCount: 3,
+                    focusAreas: [],
+                    targetRole: 'Backend Engineer',
+                    sourceContextSnapshot: {},
+                },
+            });
+            const plan = await db.interviewPlan.create({
+                data: { interviewId: interview.id, version: 1 },
+            });
+            const session = await db.interviewSession.create({
+                data: {
+                    interviewId: interview.id,
+                    planId: plan.id,
+                    completedAt: new Date(),
+                },
+            });
+            const turn = await db.interviewTurn.create({
+                data: {
+                    sessionId: session.id,
+                    runtimeOrder: 1,
+                    plannedQuestionKey: 'postgres',
+                    rootPlannedQuestionKey: 'postgres',
+                    sectionIndex: 0,
+                    sectionTitle: 'Databases',
+                    questionType: 'TECHNICAL',
+                    questionText: 'Explain a PostgreSQL index.',
+                    answerText: 'An index supports lookups.',
+                    answeredAt: new Date(),
+                },
+            });
+            return db.interviewEvaluation.create({
+                data: {
+                    interviewId: interview.id,
+                    sessionId: session.id,
+                    status: 'COMPLETED',
+                    completedAt: new Date(),
+                    reportData: {
+                        schemaVersion: 2,
+                        competencies: [
+                            {
+                                name: 'PostgreSQL',
+                                score,
+                                coverageStatus: 'SUFFICIENT',
+                                confidence: 'HIGH',
+                                evidenceTurnIds: [turn.id],
+                            },
+                            {
+                                name: 'Private marker',
+                                score: 10,
+                                coverageStatus: 'INSUFFICIENT',
+                                confidence: 'HIGH',
+                                evidenceTurnIds: [randomUUID()],
+                            },
+                        ],
+                        privateMarker: 'must never be serialized',
+                    },
+                },
+            });
+        };
+        const [first] = await Promise.all([
+            createEvaluation(0),
+            createEvaluation(8),
+        ]);
+        const data = await project.overview(otherUser, 7);
+        expect(data.activity.current.interviews).toBe(2);
+        expect(data.skills).toEqual([
+            expect.objectContaining({
+                label: 'PostgreSQL',
+                kind: 'technology',
+                current: { score: 4, count: 2, confidence: 'MEDIUM' },
+            }),
+        ]);
+        expect(
+            (await project.overview(user, 7)).activity.current.interviews,
+        ).toBe(0);
+        await expect(
+            project.detail(user, data.skills[0].id, 7, 1),
+        ).rejects.toMatchObject({ status: 404 });
+        const evidence = await project.detail(
+            otherUser,
+            data.skills[0].id,
+            7,
+            1,
+        );
+        expect(evidence.evidence.map((item) => item.score).sort()).toEqual([
+            0, 8,
+        ]);
+        expect(JSON.stringify(evidence)).not.toContain('privateMarker');
+        await db.interviewEvaluation.update({
+            where: { id: first.id },
+            data: { status: 'FAILED' },
+        });
+        expect(
+            (await project.overview(otherUser, 7)).skills[0].current,
+        ).toMatchObject({ count: 1, score: null });
+    });
+
     it('recovers interrupted evaluations through a bounded, explicit retry', async () => {
         const input = await submission();
         generateStructured.mockRejectedValueOnce(new Error('timeout'));
@@ -815,7 +1020,7 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
         );
         const module = await Test.createTestingModule({
             imports: [PassportModule.register({ defaultStrategy: 'jwt' })],
-            controllers: [PracticeController],
+            controllers: [PracticeController, SkillProgressController],
             providers: [
                 JwtStrategy,
                 AuthService,
@@ -824,6 +1029,15 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
                 { provide: PrismaService, useValue: db },
                 { provide: MailService, useValue: {} },
                 { provide: PracticeService, useValue: production },
+                {
+                    provide: SkillProgressService,
+                    useValue: new SkillProgressService(
+                        new SkillProgressRepository(
+                            db,
+                            new QuestionBankService(db, config),
+                        ),
+                    ),
+                },
             ],
         }).compile();
         const app = module.createNestApplication();
@@ -833,6 +1047,9 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
         try {
             const http = request(app.getHttpServer());
             const endpoint = '/api/v1/practice';
+            const skillsEndpoint = '/api/v1/skill-progress';
+            await http.get(skillsEndpoint).expect(401);
+            await http.get(`${skillsEndpoint}/targets`).expect(401);
             await http.get(`${endpoint}/attempts`).expect(401);
             await http
                 .delete(`${endpoint}/attempts`)
@@ -987,6 +1204,42 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
                 practiced: 1,
                 averageScore: 8,
             });
+            await http
+                .get(`${skillsEndpoint}?days=31`)
+                .set('Authorization', auth)
+                .expect(400);
+            await http
+                .get(`${skillsEndpoint}?userId=${otherUser}`)
+                .set('Authorization', auth)
+                .expect(400);
+            const targets = await http
+                .get(`${skillsEndpoint}/targets`)
+                .set('Authorization', auth)
+                .expect(200);
+            expect(targets.body.data).toEqual([]);
+            const overview = await http
+                .get(skillsEndpoint)
+                .set('Authorization', auth)
+                .expect(200);
+            const skill = overview.body.data.skills[0];
+            expect(skill).toMatchObject({
+                kind: 'topic',
+                current: { score: null, count: 1, confidence: 'INSUFFICIENT' },
+            });
+            const detail = await http
+                .get(`${skillsEndpoint}/${skill.id}`)
+                .set('Authorization', auth)
+                .expect(200);
+            expect(detail.body.data.evidence).toEqual([
+                expect.objectContaining({
+                    source: 'PRACTICE',
+                    sourceId: completed.data.id,
+                    score: 8,
+                }),
+            ]);
+            expect(detail.body.data.evidence[0]).not.toHaveProperty(
+                'questionSnapshot',
+            );
             const catalog = new QuestionBankService(
                 db,
                 new ConfigService({ NODE_ENV: 'production' }),
@@ -1087,6 +1340,10 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
                 practiced: 0,
                 averageScore: null,
             });
+            await http
+                .get(`${skillsEndpoint}/${skill.id}`)
+                .set('Authorization', auth)
+                .expect(404);
             await expect(
                 catalog.listBookmarks(user, practicedBookmarks),
             ).resolves.toMatchObject({
@@ -1161,6 +1418,12 @@ describeWithDatabase('Practice snapshot and evaluation on PostgreSQL', () => {
             modelName: 'test',
         });
         const recent = await service.submit(learner.id, await submission());
+        // Compare absolute instants even when the server defaults to UTC+7.
+        const [timing] = await db.$queryRaw<{ sameInstant: boolean }[]>`
+            SELECT abs(extract(epoch FROM created_at - CURRENT_TIMESTAMP)) < 60 AS "sameInstant"
+            FROM practice_attempts WHERE id = ${recent.id}::uuid
+        `;
+        expect(timing.sameInstant).toBe(true);
 
         const week = await service.stats(learner.id, { days: 7 });
         expect(week.current).toEqual({

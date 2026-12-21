@@ -68,6 +68,7 @@ export function useDeleteInterview() {
         mutationFn: deleteInterview,
         onSuccess: (_, id) => {
             queryClient.removeQueries({ queryKey: keys.detail(id) });
+            void queryClient.invalidateQueries({ queryKey: ['skill-progress'] });
             void queryClient.invalidateQueries({ queryKey: keys.all });
         },
     });

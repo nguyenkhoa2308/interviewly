@@ -21,6 +21,11 @@ export const practiceQuestionSchema = z.strictObject({
 
 export const practiceSnapshotSchema = practiceQuestionSchema.extend({
     schemaVersion: z.literal(1),
+    technologyKey: z
+        .string()
+        .regex(/^[a-z0-9-]{1,50}$/)
+        .nullable()
+        .optional(),
     publicationStatus: z.enum(['DRAFT', 'PUBLISHED']),
     referenceAnswer: z.string().nullable(),
     evaluationRubric: semanticEvaluationRubricSchema.nullable(),

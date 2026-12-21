@@ -590,6 +590,7 @@ function PracticeRoundQuestions({
 }
 
 function refreshPracticeProgress(cache: QueryClient) {
+    void cache.invalidateQueries({ queryKey: ['skill-progress'] });
     return Promise.all(
         ['history', 'stats', 'saved-summary'].map((key) =>
             cache.invalidateQueries({ queryKey: ['practice', key] }),
